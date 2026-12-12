@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#142c35"><title>SHOHIN OPEN WORLD</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bd4ef;font-family:system-ui,Arial;color:#fff}#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:#122a2ddd;border:1px solid #ffffff30;border-radius:14px;padding:9px 12px;backdrop-filter:blur(8px);box-shadow:0 4px 18px #0003}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}#brand{font-size:13px;font-weight:900;letter-spacing:.1em}#coins{font-weight:800;color:#ffe08a;font-size:14px}#stats{font-size:10px;opacity:.85;margin-top:2px}#help{font-size:10px;max-width:145px;text-align:right;line-height:1.35}
+#move{position:fixed;left:12px;bottom:15px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:5px}.ctrl,.action{border:1px solid #ffffff55;background:#122a2ddd;color:white;border-radius:14px;font-weight:800;touch-action:none;user-select:none}.ctrl{font-size:19px}.ctrl:active,.action:active{background:#3b8b63}.up{grid-column:2}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}
+#actions{position:fixed;right:10px;bottom:15px;display:flex;flex-direction:column;gap:6px;width:142px}.action{font-size:11px;padding:11px 9px;text-align:left}#actions .build{background:#b87925e8;border-color:#ffe2a0;font-size:12px}
+#toast{position:fixed;left:50%;bottom:138px;transform:translateX(-50%);background:#122a2dee;padding:9px 13px;border-radius:12px;font-size:12px;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#9bd4ef;color:#183d35;z-index:5;font-weight:900;text-align:center}#loading small{display:block;font-weight:500;margin-top:7px}
+@media(min-width:700px){#move{left:24px;bottom:24px}#actions{right:24px;bottom:24px;width:165px}}
+</style></head><body>
+<div id="game"></div><div id="loading">SHOHIN OPEN WORLD<small>Загружаем остров и город…</small></div>
+<div id="top"><div class="panel"><div id="brand">SHOHIN · OPEN WORLD</div><div id="stats">Исследуй остров • развивай поселение</div></div><div class="panel"><div id="coins">🪙 250</div><div id="stats">Доход: <span id="income">0</span>/сек</div></div><div class="panel" id="help">Проведи пальцем по экрану — осмотр мира. Стрелки — движение.</div></div>
+<div id="move"><button class="ctrl up" data-move="f">▲</button><button class="ctrl left" data-move="l">◀</button><button class="ctrl down" data-move="b">▼</button><button class="ctrl right" data-move="r">▶</button></div>
+<div id="actions"><button class="action build" id="build">🏠 Построить дом · 100</button><button class="action" id="zoomIn">＋ Приблизить</button><button class="action" id="zoomOut">－ Отдалить</button><button class="action" id="night">☀️ День / ночь</button><button class="action" id="reset">↺ Камера</button></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{const load=document.getElementById('loading'),toast=document.getElementById('toast');let say=t=>{toast.textContent=t;toast.style.opacity=1;clearTimeout(say.t);say.t=setTimeout(()=>toast.style.opacity=0,1450)};
+if(!window.THREE){load.innerHTML='Не удалось загрузить 3D-движок<small>Проверь интернет и обнови страницу.</small>';return}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bd4ef);scene.fog=new THREE.Fog(0x9bd4ef,90,210);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.getElementById('game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdaf4ff,0x536b48,1.9));const sun=new THREE.DirectionalLight(0xffefce,2.15);sun.position.set(-35,60,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85;scene.add(sun);
+const M=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});const grass=M(0x5c9a50),road=M(0x454c50),mark=M(0xe8dfba),water=M(0x238bb4,.3),wood=M(0x704c30),leaf=[M(0x2e713c),M(0x3d8246),M(0x57964e)],wall=[M(0xe7d2b3),M(0xd7e2e4),M(0xe8bda4),M(0xcbd8b6)],roof=[M(0x945342),M(0x52677b),M(0x76604e)];
+function add(geo,mat,x,y,z,sh=true){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=sh;o.receiveShadow=true;scene.add(o);return o}
+function box(w,h,d,ma,x,y,z){return add(new THREE.BoxGeometry(w,h,d),ma,x,y,z)}
+function cyl(rt,rb,h,ma,x,y,z){return add(new THREE.CylinderGeometry(rt,rb,h,8),ma,x,y,z)}
+const sea=add(new THREE.PlaneGeometry(300,300),water,0,-1.5,0,false);sea.rotation.x=-Math.PI/2;
+const g=new THREE.CircleGeometry(88,100);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z);p.setY(i,Math.sin(x*.075)*.55+Math.cos(z*.08)*.48+Math.sin((x+z)*.045)*.28-Math.pow(r/88,5)*2)}g.computeVertexNormals();add(g,grass,0,0,0);
+function roadStrip(x,z,w,d){box(w,.13,d,road,x,.1,z)}roadStrip(0,0,9,150);roadStrip(0,0,150,8);roadStrip(-38,22,5,58);roadStrip(38,-22,5,58);
+for(let z=-69;z<70;z+=9)box(.2,.035,3,mark,0,.19,z);for(let x=-69;x<70;x+=9)box(3,.035,.2,mark,x,.19,0);
+function house(x,z,s=1,i=0){box(6*s,4*s,6*s,wall[i%4],x,2*s+.2,z);let r=add(new THREE.ConeGeometry(5.1*s,2.6*s,4),roof[i%3],x,5.4*s,z);r.rotation.y=Math.PI/4;box(1*s,2*s,.15,wood,x,1.2*s+.2,z+3.08*s);for(let dx of [-1.8,1.8])box(1.05*s,1.05*s,.12,M(0x8bd0df,.3),x+dx*s,2.5*s+.2,z+3.1*s)}
+[[-20,-22],[-30,-34],[20,-22],[30,-34],[-20,23],[-31,36],[20,23],[31,36],[-49,-9],[49,10]].forEach((v,i)=>house(v[0],v[1],i>7?1.15:.9,i));
+function tower(x,z,h,c){box(9,h,8,M(c),x,h/2+.2,z);for(let y=2;y<h-1;y+=2.3)for(let dx of [-2.5,0,2.5])box(1.35,1.2,.12,M(0x9bd9e8,.3),x+dx,y,z+4.08)}tower(-49,23,13,0xd6d9d4);tower(49,-26,17,0xc8d4df);
+let seed=81;const rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+function tree(x,z,s=1,i=0){cyl(.2*s,.32*s,2*s,wood,x,1*s+.2,z);add(new THREE.ConeGeometry(1.5*s,3.5*s,7),leaf[i%3],x,3*s+.2,z);add(new THREE.ConeGeometry(1.05*s,2.5*s,7),leaf[(i+1)%3],x,4.2*s+.2,z)}
+for(let i=0;i<125;i++){let a=rnd()*Math.PI*2,r=28+rnd()*53,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<9||Math.abs(z)<8||r>81)continue;tree(x,z,.7+rnd()*.6,i)}
+const rock=M(0x7c8782);for(let i=0;i<22;i++){let a=i/22*Math.PI*2,r=96+rnd()*13;add(new THREE.ConeGeometry(8+rnd()*5,18+rnd()*18,6),rock,Math.cos(a)*r,7,Math.sin(a)*r)}
+// Town plots and interactive idle buildings
+const plots=[];for(let z of [-14,14])for(let x of [-14,14]){if(Math.abs(x)<8)continue;let pad=box(7,.18,7,M(0x9b9c8b),x,.28,z);box(7.4,.12,7.4,M(0x6c725e),x,.17,z);plots.push({x,z,built:false})}
+const player=new THREE.Group();player.add(add(new THREE.CapsuleGeometry(.48,.85,4,8),M(0x315cc5),0,1,0));player.add(add(new THREE.SphereGeometry(.34,12,10),M(0xf0c49d),0,1.85,0));player.position.set(0,0,12);scene.add(player);
+let coins=250,income=0,night=false;function updateMoney(){document.getElementById('coins').textContent='🪙 '+Math.floor(coins);document.getElementById('income').textContent=income}
+function build(){let plot=plots.find(q=>!q.built);if(!plot){say('Все участки заняты — новые районы скоро!');return}if(coins<100){say('Не хватает монет');return}coins-=100;income+=2;plot.built=true;house(plot.x,plot.z,.8,plots.indexOf(plot)+1);updateMoney();say('Дом построен! Доход +2 монеты/сек')}
+document.getElementById('build').onclick=build;setInterval(()=>{coins+=income;updateMoney()},1000);
+document.getElementById('night').onclick=()=>{night=!night;scene.background.set(night?0x14233f:0x9bd4ef);scene.fog.color.set(night?0x14233f:0x9bd4ef);sun.intensity=night?.45:2.15;say(night?'Наступила ночь':'Наступил день')};
+let yaw=.65,pitch=.72,dist=78,target=new THREE.Vector3(0,0,0);function cam(){pitch=Math.max(.18,Math.min(1.35,pitch));camera.position.copy(target).add(new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist));camera.lookAt(target)}cam();
+let drag=false,px=0,py=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-px,dy=e.clientY-py;px=e.clientX;py=e.clientY;yaw-=dx*.006;pitch+=dy*.004;cam()});renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('pointercancel',()=>drag=false);
+document.getElementById('zoomIn').onclick=()=>{dist=Math.max(23,dist-8);cam()};document.getElementById('zoomOut').onclick=()=>{dist=Math.min(130,dist+8);cam()};document.getElementById('reset').onclick=()=>{yaw=.65;pitch=.72;dist=78;target.set(0,0,0);cam()};
+const keys={};document.querySelectorAll('[data-move]').forEach(b=>{let k=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+addEventListener('keydown',e=>{let map={ArrowUp:'f',w:'f',ArrowDown:'b',s:'b',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'};if(map[e.key])keys[map[e.key]]=true});addEventListener('keyup',e=>{let map={ArrowUp:'f',w:'f',ArrowDown:'b',s:'b',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'};if(map[e.key])keys[map[e.key]]=false});
+const clock=new THREE.Clock();function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04),v=new THREE.Vector3((keys.r?1:0)-(keys.l?1:0),0,(keys.b?1:0)-(keys.f?1:0));if(v.lengthSq()){v.normalize().multiplyScalar(dt*11);let dx=v.x*Math.cos(yaw)+v.z*Math.sin(yaw),dz=-v.x*Math.sin(yaw)+v.z*Math.cos(yaw);player.position.x=THREE.MathUtils.clamp(player.position.x+dx,-78,78);player.position.z=THREE.MathUtils.clamp(player.position.z+dz,-78,78);target.x=player.position.x*.3;target.z=player.position.z*.3;cam()}renderer.render(scene,camera)}loop();load.style.display='none';updateMoney();say('Добро пожаловать! Построй первый дом.');
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
+})();
+</script></body></html>

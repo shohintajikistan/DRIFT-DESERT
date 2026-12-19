@@ -1,0 +1,1 @@
+AGP 9.5.1 provides built-in Kotlin support; the obsolete Kotlin Android Gradle plugin has been removed.

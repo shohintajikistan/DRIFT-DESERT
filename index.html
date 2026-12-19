@@ -9,10 +9,10 @@
 #brand{position:absolute;top:12px;left:12px;padding:10px 13px;font-size:12px;font-weight:950;letter-spacing:.16em}#brand small{display:block;font-size:9px;letter-spacing:.12em;color:#ffb46a;margin-top:3px}
 #stats{position:absolute;top:12px;right:12px;padding:9px 12px;text-align:right;font-size:11px;line-height:1.65;font-variant-numeric:tabular-nums}#speed{font-size:24px;font-weight:900;letter-spacing:-1px}#speed small{font-size:10px;color:#b9c4cb;letter-spacing:0}
 #hint{position:absolute;top:82px;left:50%;transform:translateX(-50%);padding:7px 11px;font-size:10px;color:#e8d7c7;white-space:nowrap}
-#leftControls{position:absolute;left:14px;bottom:18px;display:grid;grid-template-columns:54px 54px;gap:8px;pointer-events:auto}
-#rightControls{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:66px 66px;gap:8px;pointer-events:auto}
-.ctrl{height:56px;border:1px solid #ffffff45;border-radius:15px;background:#14232bdc;color:white;font-weight:900;font-size:18px;touch-action:none;user-select:none;box-shadow:0 5px 18px #0005}
-.ctrl:active,.ctrl.active{background:#d87932;border-color:#ffd0a1}.wide{font-size:11px;letter-spacing:.03em}
+#leftControls{position:absolute;left:14px;bottom:18px;display:grid;grid-template-columns:68px 68px;gap:10px;pointer-events:auto}
+#rightControls{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:76px 76px;gap:10px;pointer-events:auto}
+.ctrl{height:64px;border:1px solid #ffffff45;border-radius:15px;background:#14232bdc;color:white;font-weight:900;font-size:18px;touch-action:none;user-select:none;box-shadow:0 5px 18px #0005}
+.ctrl:active,.ctrl.active{background:#e8893c;border-color:#ffe0bd;transform:scale(.96);box-shadow:0 0 0 3px #ffb46a35}.wide{font-size:11px;letter-spacing:.03em}
 #topActions{position:absolute;top:76px;right:12px;display:flex;gap:6px;pointer-events:auto}
 .smallBtn{border:1px solid #ffffff3a;background:#13232bd9;color:white;padding:8px 10px;border-radius:11px;font-size:10px;font-weight:800}
 #loading{position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 60%,#8b5934,#18232b 70%);font-weight:950;letter-spacing:.16em}#loading small{font-weight:500;letter-spacing:0;margin-top:8px;color:#f0c69f}
@@ -85,15 +85,21 @@ for(let x of [-.72,.72]){mesh(new THREE.BoxGeometry(.42,.18,.12),lamp,x,1.02,-2.
 mesh(new THREE.BoxGeometry(2.05,.09,.18),rubber,0,2.12,1.65,car);for(let x of [-.82,.82])mesh(new THREE.BoxGeometry(.1,.34,.12),rubber,x,1.94,1.65,car);
 const wheels=[];for(let x of [-1.12,1.12])for(let z of [-1.38,1.42]){let pivot=new THREE.Group();pivot.position.set(x,.52,z);car.add(pivot);let tire=mesh(new THREE.CylinderGeometry(.48,.48,.32,24),rubber,0,0,0,pivot);tire.rotation.z=Math.PI/2;let rim=mesh(new THREE.CylinderGeometry(.27,.27,.335,16),chrome,0,0,0,pivot);rim.rotation.z=Math.PI/2;let hub=mesh(new THREE.CylinderGeometry(.1,.1,.35,12),rubber,0,0,0,pivot);hub.rotation.z=Math.PI/2;wheels.push({pivot,tire,front:z<0})}
 car.position.set(0,0,22);
+// Persistent twin tire marks: short dark rubber strips are stamped behind both rear wheels.
+const markMat=new THREE.MeshBasicMaterial({color:0x17191a,transparent:true,opacity:.78,depthWrite:false});
+const markGeo=new THREE.BoxGeometry(.17,.018,1);
+const markPool=[];let markIndex=0;for(let i=0;i<900;i++){const m=new THREE.Mesh(markGeo,markMat.clone());m.visible=false;m.castShadow=false;m.receiveShadow=false;scene.add(m);markPool.push(m)}
+const lastRear=[new THREE.Vector3(),new THREE.Vector3()];let haveRear=false;
+function stampTireMarks(dt){markClock+=dt;if(markClock<.055)return;markClock=0;const rear=[car.localToWorld(new THREE.Vector3(-.91,.18,1.42)),car.localToWorld(new THREE.Vector3(.91,.18,1.42))];if(haveRear){for(let i=0;i<2;i++){const a=lastRear[i],b=rear[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len>.025&&len<2.5){const m=markPool[markIndex++%markPool.length];m.visible=true;m.position.set((a.x+b.x)/2,-.226,(a.z+b.z)/2);m.rotation.y=Math.atan2(dx,dz);m.scale.z=len}}}for(let i=0;i<2;i++)lastRear[i].copy(rear[i]);haveRear=true}
 // Smoke particles, local trailing plumes.
 const smokeMat=new THREE.MeshBasicMaterial({color:0xc9c5bd,transparent:true,opacity:.35,depthWrite:false});
 const smoke=[];for(let i=0;i<38;i++){let o=mesh(new THREE.SphereGeometry(.48,8,7),smokeMat,0,-20,0);o.scale.setScalar(.7+rand()*1.3);smoke.push({o,life:0})}
 const input={left:false,right:false,gas:false,brake:false,hand:false,boost:false};document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();input[k]=true;b.classList.add('active');try{b.setPointerCapture(e.pointerId)}catch(_){}};const off=()=>{input[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off))});
 addEventListener('keydown',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'hand',Shift:'boost'};if(map[e.key])input[map[e.key]]=true});
 addEventListener('keyup',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'hand',Shift:'boost'};if(map[e.key])input[map[e.key]]=false});
-let speed=0,yaw=0,slip=0,score=0,camMode=0,steer=0,driftTime=0;const camBtn=document.getElementById('cameraBtn');
+let speed=0,yaw=0,slip=0,score=0,camMode=0,steer=0,driftTime=0,lateralSpeed=0,markClock=0;const camBtn=document.getElementById('cameraBtn');
 camBtn.onclick=()=>{camMode=(camMode+1)%3;camBtn.textContent=['КАМЕРА: FOLLOW','КАМЕРА: HOOD','КАМЕРА: ORBIT'][camMode];say(['Камера преследования','Камера из кабины','Свободный обзор'][camMode])};
-document.getElementById('resetBtn').onclick=()=>{speed=0;yaw=0;slip=0;score=0;car.position.set(0,0,22);car.rotation.set(0,0,0);say('Машина возвращена на трассу')};
+document.getElementById('resetBtn').onclick=()=>{speed=0;yaw=0;slip=0;lateralSpeed=0;score=0;haveRear=false;car.position.set(0,0,22);car.rotation.set(0,0,0);say('Машина возвращена на трассу')};
 // Drag orbit camera is enabled in orbit mode; otherwise it adjusts follow-camera angle.
 let dragging=false,lastX=0,lastY=0,orbitYaw=0,orbitPitch=.25;renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(camMode===2){orbitYaw-=dx*.006;orbitPitch=THREE.MathUtils.clamp(orbitPitch+dy*.004,-.1,1.0)}else orbitYaw-=dx*.003});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
 const clock=new THREE.Clock();const forward=new THREE.Vector3(),desiredCam=new THREE.Vector3(),lookAt=new THREE.Vector3();
@@ -102,12 +108,17 @@ const throttle=input.gas?1:0,brake=input.brake?1:0,hand=input.hand?1:0;
 let accel=throttle*(input.boost?34:24)-brake*38-(speed>0?3.8:0);speed=THREE.MathUtils.clamp(speed+accel*dt,-12,82);
 if(!throttle&&!brake)speed*=Math.pow(.985,dt*60);
 let steerTarget=(input.right?1:0)-(input.left?1:0);steer=THREE.MathUtils.lerp(steer,steerTarget,1-Math.exp(-dt*8));
-let driftFactor=hand?1:Math.min(1,Math.abs(speed)/32)*.18;let yawRate=steer*(.12+Math.abs(speed)*.0038)*(hand?1.55:1);yaw+=yawRate*dt*Math.sign(speed||1);
-slip=THREE.MathUtils.lerp(slip,hand&&Math.abs(speed)>12?steer*.8:steer*.12,1-Math.exp(-dt*(hand?2.2:5.5)));
+let driftFactor=hand?1:Math.min(1,Math.abs(speed)/32)*.18;
+let yawRate=steer*(.10+Math.abs(speed)*.0032)*(hand?1.8:1);yaw+=yawRate*dt*Math.sign(speed||1);
+const driftTarget=(hand&&Math.abs(speed)>10?steer*.78:steer*.10)*Math.min(1,Math.abs(speed)/24);
+slip=THREE.MathUtils.lerp(slip,driftTarget,1-Math.exp(-dt*(hand?3.8:6.5)));
+lateralSpeed=THREE.MathUtils.lerp(lateralSpeed,hand&&Math.abs(speed)>12?steer*Math.abs(speed)*.58:steer*Math.abs(speed)*.10,1-Math.exp(-dt*(hand?2.8:4.8)));
+lateralSpeed*=Math.pow(.985,dt*60);
 car.rotation.y=yaw;car.rotation.z=THREE.MathUtils.lerp(car.rotation.z,-slip*.22,1-Math.exp(-dt*5));
-forward.set(Math.sin(yaw),0,Math.cos(yaw));car.position.addScaledVector(forward,speed*dt*.42);car.position.y=0;
+forward.set(Math.sin(yaw),0,Math.cos(yaw));car.position.addScaledVector(forward,speed*dt*.42);
+const rightVec=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));car.position.addScaledVector(rightVec,lateralSpeed*dt*.42);car.position.y=0;
 for(const w of wheels){if(w.front)w.pivot.rotation.y=steer*.48;w.tire.rotation.x-=speed*dt*1.8}
-if(hand&&Math.abs(speed)>20&&Math.abs(steer)>.12){driftTime+=dt;score+=Math.round(Math.abs(speed)*Math.abs(steer)*dt*3);if(Math.random()<.55){let s=smoke.find(q=>q.life<=0);if(s){s.life=1.1;s.o.position.set(car.position.x+Math.sin(yaw+Math.PI)*2+(Math.random()-.5),.55,car.position.z+Math.cos(yaw+Math.PI)*2+(Math.random()-.5));s.o.scale.setScalar(.55+Math.random()*.55)}}}else driftTime=0;
+if(hand&&Math.abs(speed)>14&&Math.abs(steer)>.08){driftTime+=dt;score+=Math.round(Math.abs(speed)*Math.abs(steer)*dt*4);stampTireMarks(dt);if(Math.random()<.55){let s=smoke.find(q=>q.life<=0);if(s){s.life=1.1;s.o.position.set(car.position.x+Math.sin(yaw+Math.PI)*2+(Math.random()-.5),.55,car.position.z+Math.cos(yaw+Math.PI)*2+(Math.random()-.5));s.o.scale.setScalar(.55+Math.random()*.55)}}}else{driftTime=0;haveRear=false;}
 for(const s of smoke){if(s.life>0){s.life-=dt;s.o.position.y+=dt*1.5;s.o.scale.multiplyScalar(1+dt*.65);s.o.material=smokeMat; s.o.visible=true}else s.o.visible=false}
 document.getElementById('speed').textContent=String(Math.round(Math.abs(speed)*3.6)).padStart(3,'0');document.getElementById('score').textContent=Math.floor(score).toLocaleString('en-US');
 // Recycle road sections endlessly; road stays beneath the player.
@@ -117,7 +128,7 @@ else if(camMode===2){let r=13;desiredCam.set(car.position.x+Math.sin(orbitYaw)*M
 else{desiredCam.set(car.position.x-Math.sin(yaw+orbitYaw)*10,5.2,car.position.z-Math.cos(yaw+orbitYaw)*10);lookAt.set(car.position.x+Math.sin(yaw)*8,1.1,car.position.z+Math.cos(yaw)*12)}
 camera.position.lerp(desiredCam,1-Math.exp(-dt*4.5));camera.lookAt(lookAt);
 renderer.render(scene,camera)}
-animate();loading.style.display='none';say('Газ — разгон · ручник + руль — дрифт');
+animate();loading.style.display='none';say('Крупные кнопки управления · ручник + поворот = занос со следами шин');
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))});
 })();
 </script>

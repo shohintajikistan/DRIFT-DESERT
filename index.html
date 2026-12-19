@@ -60,12 +60,12 @@ for(let i=0;i<18;i++){const g=new THREE.Group();g.position.z=-i*segLength;roadGr
  for(let x of [-roadWidth/2+.35,roadWidth/2-.35])mesh(new THREE.BoxGeometry(.16,.025,segLength),line,x,-.23,0,g);
  for(let z=-segLength/2+5;z<segLength/2;z+=16)mesh(new THREE.BoxGeometry(.22,.025,7),line,0,-.22,z,g);
  // road-side sand shoulders and reflective marker posts
- for(let side of [-1,1]){mesh(new THREE.BoxGeometry(4.4,.12,segLength),shoulderMat,side*12.2,-.48,0,g);mesh(new THREE.BoxGeometry(.13,.025,segLength),shoulderLine,side*10.05,-.23,0,g);for(let z=-segLength/2+12;z<segLength/2;z+=24){mesh(new THREE.BoxGeometry(.22,1.35,.22),line,side*12.7,.35,z,g);mesh(new THREE.BoxGeometry(.3,.25,.25),red,side*12.7,.85,z,g)}}
+ for(let side of [-1,1]){mesh(new THREE.BoxGeometry(4.4,.12,segLength),shoulderMat,side*12.2,-.31,0,g);mesh(new THREE.BoxGeometry(.13,.025,segLength),shoulderLine,side*10.05,-.23,0,g);for(let z=-segLength/2+12;z<segLength/2;z+=24){mesh(new THREE.BoxGeometry(.22,1.35,.22),line,side*12.7,.35,z,g);mesh(new THREE.BoxGeometry(.3,.25,.25),red,side*12.7,.85,z,g)}}
  segments.push(g);
 }
 // Desert drift pull-off to the right: broad sandy pad and curved entry.
-const pad=mesh(new THREE.CircleGeometry(68,64),asphalt,53,-.36,-420);pad.rotation.x=-Math.PI/2;
-const pad2=mesh(new THREE.RingGeometry(66,68,96),shoulderLine,53,-.345,-420);pad2.rotation.x=-Math.PI/2;
+const pad=mesh(new THREE.CircleGeometry(68,64),asphalt,53,-.25,-420);pad.rotation.x=-Math.PI/2;
+const pad2=mesh(new THREE.RingGeometry(66,68,96),shoulderLine,53,-.235,-420);pad2.rotation.x=-Math.PI/2;
 const curve=new THREE.Mesh(new THREE.TorusGeometry(35,5,12,80,Math.PI*.72),asphalt);curve.rotation.x=Math.PI/2;curve.rotation.z=Math.PI*.15;curve.position.set(35,-.34,-385);scene.add(curve);
 // Tire barriers around a practice corner.
 for(let i=0;i<44;i++){let a=i/44*Math.PI*2,x=53+Math.cos(a)*58,z=-420+Math.sin(a)*58;let t=mesh(new THREE.CylinderGeometry(.75,.75,.72,10),rubber,x,-.15,z);t.rotation.z=.12}
@@ -125,7 +125,7 @@ function runVehiclePhysics(dt,throttle,brake,steerValue,hand,boost){
   window._shohinYawRate=THREE.MathUtils.lerp(window._shohinYawRate||0,yawTarget,1-Math.exp(-dt*(hand?5:8.5)));
   yaw+=(window._shohinYawRate||0)*dt;
   const speedFactor=THREE.MathUtils.clamp(speed/7,0,1);
-  const betaTarget=(hand&&speed>7)?-steerValue*.40*speedFactor:-steerValue*.045*speedFactor*(hand?.38:1);
+  const betaTarget=(hand&&speed>7)?-steerValue*.40*speedFactor:-steerValue*.045*speedFactor*(hand ? 0.38 : 1);
   slip=THREE.MathUtils.lerp(slip,betaTarget,1-Math.exp(-dt*(hand?2.7:4.2)));
   const sideTarget=speed*Math.sin(slip);
   lateralSpeed=THREE.MathUtils.lerp(lateralSpeed,sideTarget,1-Math.exp(-dt*(hand?3:5.5)));
@@ -153,7 +153,7 @@ function updateCarAudio(throttle,hand,steering){
 document.getElementById('soundBtn').addEventListener('click',()=>{soundEnabled=!soundEnabled;document.getElementById('soundBtn').textContent='ЗВУК: '+(soundEnabled?'ON':'OFF');startCarAudio();});
 document.querySelectorAll('[data-key]').forEach(b=>b.addEventListener('pointerdown',startCarAudio,{passive:true}));
 camBtn.onclick=()=>{camMode=(camMode+1)%3;camBtn.textContent=['КАМЕРА: FOLLOW','КАМЕРА: HOOD','КАМЕРА: ORBIT'][camMode];say(['Камера преследования','Камера из кабины','Свободный обзор'][camMode])};
-document.getElementById('resetBtn').onclick=()=>{speed=0;yaw=0;slip=0;lateralSpeed=0;score=0;haveRear=false;car.position.set(0,0,22);car.rotation.set(0,0,0);say('Машина возвращена на трассу')};
+document.getElementById('resetBtn').onclick=()=>{speed=0;yaw=0;slip=0;lateralSpeed=0;score=0;haveRear=false;window._shohinYawRate=0;car.position.set(0,0,22);car.rotation.set(0,0,0);say('Машина возвращена на трассу')};
 // Drag orbit camera is enabled in orbit mode; otherwise it adjusts follow-camera angle.
 let dragging=false,lastX=0,lastY=0,orbitYaw=0,orbitPitch=.25;renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(camMode===2){orbitYaw-=dx*.006;orbitPitch=THREE.MathUtils.clamp(orbitPitch+dy*.004,-.1,1.0)}else orbitYaw-=dx*.003});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
 const clock=new THREE.Clock();const forward=new THREE.Vector3(),desiredCam=new THREE.Vector3(),lookAt=new THREE.Vector3();

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101820"><title>SHOHIN DRIFT — Desert Run</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Inter,system-ui,Arial;touch-action:none}#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}.glass{background:linear-gradient(135deg,#101b25d9,#17232bc9);border:1px solid #ffffff28;border-radius:14px;backdrop-filter:blur(12px);box-shadow:0 8px 28px #0005}
+#brand{position:absolute;top:12px;left:12px;padding:10px 13px;font-size:12px;font-weight:950;letter-spacing:.16em}#brand small{display:block;font-size:9px;letter-spacing:.12em;color:#ffb46a;margin-top:3px}
+#stats{position:absolute;top:12px;right:12px;padding:9px 12px;text-align:right;font-size:11px;line-height:1.65;font-variant-numeric:tabular-nums}#speed{font-size:24px;font-weight:900;letter-spacing:-1px}#speed small{font-size:10px;color:#b9c4cb;letter-spacing:0}
+#hint{position:absolute;top:82px;left:50%;transform:translateX(-50%);padding:7px 11px;font-size:10px;color:#e8d7c7;white-space:nowrap}
+#leftControls{position:absolute;left:14px;bottom:18px;display:grid;grid-template-columns:54px 54px;gap:8px;pointer-events:auto}
+#rightControls{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:66px 66px;gap:8px;pointer-events:auto}
+.ctrl{height:56px;border:1px solid #ffffff45;border-radius:15px;background:#14232bdc;color:white;font-weight:900;font-size:18px;touch-action:none;user-select:none;box-shadow:0 5px 18px #0005}
+.ctrl:active,.ctrl.active{background:#d87932;border-color:#ffd0a1}.wide{font-size:11px;letter-spacing:.03em}
+#topActions{position:absolute;top:76px;right:12px;display:flex;gap:6px;pointer-events:auto}
+.smallBtn{border:1px solid #ffffff3a;background:#13232bd9;color:white;padding:8px 10px;border-radius:11px;font-size:10px;font-weight:800}
+#loading{position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 60%,#8b5934,#18232b 70%);font-weight:950;letter-spacing:.16em}#loading small{font-weight:500;letter-spacing:0;margin-top:8px;color:#f0c69f}
+#toast{position:absolute;bottom:150px;left:50%;transform:translateX(-50%);font-size:11px;padding:9px 13px;opacity:0;transition:opacity .2s}
+@media(min-width:760px){#leftControls{left:26px;bottom:25px}#rightControls{right:26px;bottom:25px}.ctrl{width:72px;height:62px}#brand{top:18px;left:18px}#stats{top:18px;right:18px}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="loading">SHOHIN DRIFT<small>Строим пустынную трассу…</small></div>
+<div id="hud">
+ <div id="brand" class="glass">SHOHIN DRIFT<small>DESERT RUN · PROTOTYPE 01</small></div>
+ <div id="stats" class="glass"><div><span id="speed">000</span> <small>KM/H</small></div><div>DRIFT SCORE&nbsp; <b id="score">0</b></div></div>
+ <div id="hint" class="glass">Удерживай ручник + поворачивай для заноса</div>
+ <div id="topActions"><button class="smallBtn" id="cameraBtn">КАМЕРА: FOLLOW</button><button class="smallBtn" id="resetBtn">↺ RESET</button></div>
+ <div id="leftControls"><button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="right">▶</button></div>
+ <div id="rightControls"><button class="ctrl wide" data-key="brake">ТОРМОЗ</button><button class="ctrl wide" data-key="hand">HANDBRAKE</button><button class="ctrl wide" data-key="gas">ГАЗ</button><button class="ctrl wide" data-key="boost">BOOST</button></div>
+ <div id="toast" class="glass"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const loading=document.getElementById('loading'),toast=document.getElementById('toast');
+const say=t=>{toast.textContent=t;toast.style.opacity=1;clearTimeout(say.timer);say.timer=setTimeout(()=>toast.style.opacity=0,1600)};
+if(!window.THREE){loading.innerHTML='3D ENGINE UNAVAILABLE<small>Проверь подключение к интернету и обнови страницу.</small>';return}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xd18a55);scene.fog=new THREE.FogExp2(0xc88755,.0019);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,1800);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.getElementById('game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe5c4,0x57402f,1.65));
+const sun=new THREE.DirectionalLight(0xffd4a0,3.0);sun.position.set(-95,150,65);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;sun.shadow.bias=-.00018;scene.add(sun);
+const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const sand=mat(0xc18a54,1),sand2=mat(0xa97445,1),rock=mat(0x80634e,1),asphalt=mat(0x252b30,.96),line=mat(0xe7d7b8,.8),rubber=mat(0x111315,1),glass=mat(0x162a35,.22,.35),red=mat(0xb92d20,.32,.55),chrome=mat(0xaeb8bd,.24,.8),lamp= new THREE.MeshStandardMaterial({color:0xffe9c1,emissive:0xffb45c,emissiveIntensity:2});
+function mesh(g,m,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+const ground=mesh(new THREE.PlaneGeometry(1800,1800),sand,0,-.8,0);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
+// Horizon dunes: long smooth ridges with varied silhouette.
+let seed=7123;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+for(let side of [-1,1])for(let i=0;i<46;i++){let z= -900+i*42+(rand()-.5)*24,x=side*(95+rand()*145),w=35+rand()*75,h=10+rand()*32;let d=mesh(new THREE.SphereGeometry(1,18,12),i%3?sand2:sand,x,-.4,z);d.scale.set(w,h,w*1.8);d.rotation.y=rand()*2}
+for(let i=0;i<85;i++){let side=rand()<.5?-1:1,x=side*(28+rand()*260),z=rand()*1500-750,s=.8+rand()*3;let r=mesh(new THREE.DodecahedronGeometry(s,0),rock,x,-.3+s*.25,z);r.scale.set(1.5,.8,1)}
+// Straight endless highway assembled from recyclable road segments.
+const roadGroup=new THREE.Group();scene.add(roadGroup);
+const roadWidth=17,segLength=180,segments=[];
+for(let i=0;i<9;i++){const g=new THREE.Group();g.position.z=-i*segLength;roadGroup.add(g);
+ mesh(new THREE.BoxGeometry(roadWidth,.34,segLength),asphalt,0,-.42,0,g);
+ for(let x of [-roadWidth/2+.35,roadWidth/2-.35])mesh(new THREE.BoxGeometry(.16,.025,segLength),line,x,-.23,0,g);
+ for(let z=-segLength/2+5;z<segLength/2;z+=16)mesh(new THREE.BoxGeometry(.22,.025,7),line,0,-.22,z,g);
+ // road-side sand shoulders and reflective marker posts
+ for(let side of [-1,1]){mesh(new THREE.BoxGeometry(3,.12,segLength),sand2,side*10.2,-.55,0,g);for(let z=-segLength/2+12;z<segLength/2;z+=24){mesh(new THREE.BoxGeometry(.22,1.35,.22),line,side*9.1,.35,z,g);mesh(new THREE.BoxGeometry(.3,.25,.25),red,side*9.1,.85,z,g)}}
+ segments.push(g);
+}
+// Desert drift pull-off to the right: broad sandy pad and curved entry.
+const pad=mesh(new THREE.CircleGeometry(68,64),sand2,53,-.57,-420);pad.rotation.x=-Math.PI/2;
+const pad2=mesh(new THREE.RingGeometry(34,68,64),sand,53,-.55,-420);pad2.rotation.x=-Math.PI/2;
+const curve=new THREE.Mesh(new THREE.TorusGeometry(35,5,12,80,Math.PI*.72),asphalt);curve.rotation.x=Math.PI/2;curve.rotation.z=Math.PI*.15;curve.position.set(35,-.34,-385);scene.add(curve);
+// Tire barriers around a practice corner.
+for(let i=0;i<44;i++){let a=i/44*Math.PI*2,x=53+Math.cos(a)*58,z=-420+Math.sin(a)*58;let t=mesh(new THREE.CylinderGeometry(.75,.75,.72,10),rubber,x,-.15,z);t.rotation.z=.12}
+for(let i=0;i<18;i++){let x=15+i*4,z=-485-(i%3)*2;let cone=mesh(new THREE.ConeGeometry(.55,1.5,8),mat(0xef762b,.7),x,.25,z)}
+// Mountains at the far horizon.
+for(let i=0;i<34;i++){let x=(i-17)*62,z=-790-rand()*160,h=80+rand()*130,w=48+rand()*55;let m=mesh(new THREE.ConeGeometry(w,h,5),i%2?sand2:rock,x,h/2-1,z);m.rotation.y=rand()*2}
+// Car model: detailed procedural Silvia-inspired coupe, separate steerable wheels.
+const car=new THREE.Group();scene.add(car);
+const shell=mesh(new THREE.BoxGeometry(2.15,.62,4.35),red,0,.88,0,car);
+const hood=mesh(new THREE.BoxGeometry(2.08,.22,1.25),red,0,1.18,-1.42,car);
+const trunk=mesh(new THREE.BoxGeometry(2.05,.25,.82),red,0,1.18,1.72,car);
+const cabin=mesh(new THREE.BoxGeometry(1.72,.78,2.05),glass,0,1.55,.12,car);cabin.scale.set(1,.9,1);
+const roof=mesh(new THREE.BoxGeometry(1.65,.13,.95),red,0,1.94,.12,car);
+for(let side of [-1,1]){mesh(new THREE.BoxGeometry(.08,.5,1.55),chrome,side*1.08,1.48,.12,car);mesh(new THREE.BoxGeometry(.07,.34,.88),mat(0x9fc3cf,.2,.25),side*.88,1.55,.1,car);mesh(new THREE.BoxGeometry(.12,.12,.52),red,side*1.08,1.35,-1.25,car);mesh(new THREE.BoxGeometry(.16,.1,.42),mat(0x18191b),side*1.08,1.26,1.75,car)}
+// Front and rear bumpers, splitter, spoiler, lights
+mesh(new THREE.BoxGeometry(2.2,.22,.22),rubber,0,.58,-2.18,car);mesh(new THREE.BoxGeometry(2.2,.2,.22),rubber,0,.62,2.18,car);
+for(let x of [-.72,.72]){mesh(new THREE.BoxGeometry(.42,.18,.12),lamp,x,1.02,-2.19,car);mesh(new THREE.BoxGeometry(.48,.15,.12),mat(0xff3434,.35,0),x,1.02,2.19,car)}
+mesh(new THREE.BoxGeometry(2.05,.09,.18),rubber,0,2.12,1.65,car);for(let x of [-.82,.82])mesh(new THREE.BoxGeometry(.1,.34,.12),rubber,x,1.94,1.65,car);
+const wheels=[];for(let x of [-1.12,1.12])for(let z of [-1.38,1.42]){let pivot=new THREE.Group();pivot.position.set(x,.52,z);car.add(pivot);let tire=mesh(new THREE.CylinderGeometry(.48,.48,.32,24),rubber,0,0,0,pivot);tire.rotation.z=Math.PI/2;let rim=mesh(new THREE.CylinderGeometry(.27,.27,.335,16),chrome,0,0,0,pivot);rim.rotation.z=Math.PI/2;let hub=mesh(new THREE.CylinderGeometry(.1,.1,.35,12),rubber,0,0,0,pivot);hub.rotation.z=Math.PI/2;wheels.push({pivot,tire,front:z<0})}
+car.position.set(0,0,22);
+// Smoke particles, local trailing plumes.
+const smokeMat=new THREE.MeshBasicMaterial({color:0xc9c5bd,transparent:true,opacity:.35,depthWrite:false});
+const smoke=[];for(let i=0;i<38;i++){let o=mesh(new THREE.SphereGeometry(.48,8,7),smokeMat,0,-20,0);o.scale.setScalar(.7+rand()*1.3);smoke.push({o,life:0})}
+const input={left:false,right:false,gas:false,brake:false,hand:false,boost:false};document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();input[k]=true;b.classList.add('active');try{b.setPointerCapture(e.pointerId)}catch(_){}};const off=()=>{input[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off))});
+addEventListener('keydown',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'hand',Shift:'boost'};if(map[e.key])input[map[e.key]]=true});
+addEventListener('keyup',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'hand',Shift:'boost'};if(map[e.key])input[map[e.key]]=false});
+let speed=0,yaw=0,slip=0,score=0,camMode=0,steer=0,driftTime=0;const camBtn=document.getElementById('cameraBtn');
+camBtn.onclick=()=>{camMode=(camMode+1)%3;camBtn.textContent=['КАМЕРА: FOLLOW','КАМЕРА: HOOD','КАМЕРА: ORBIT'][camMode];say(['Камера преследования','Камера из кабины','Свободный обзор'][camMode])};
+document.getElementById('resetBtn').onclick=()=>{speed=0;yaw=0;slip=0;score=0;car.position.set(0,0,22);car.rotation.set(0,0,0);say('Машина возвращена на трассу')};
+// Drag orbit camera is enabled in orbit mode; otherwise it adjusts follow-camera angle.
+let dragging=false,lastX=0,lastY=0,orbitYaw=0,orbitPitch=.25;renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(camMode===2){orbitYaw-=dx*.006;orbitPitch=THREE.MathUtils.clamp(orbitPitch+dy*.004,-.1,1.0)}else orbitYaw-=dx*.003});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+const clock=new THREE.Clock();const forward=new THREE.Vector3(),desiredCam=new THREE.Vector3(),lookAt=new THREE.Vector3();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);
+const throttle=input.gas?1:0,brake=input.brake?1:0,hand=input.hand?1:0;
+let accel=throttle*(input.boost?34:24)-brake*38-(speed>0?3.8:0);speed=THREE.MathUtils.clamp(speed+accel*dt,-12,82);
+if(!throttle&&!brake)speed*=Math.pow(.985,dt*60);
+let steerTarget=(input.right?1:0)-(input.left?1:0);steer=THREE.MathUtils.lerp(steer,steerTarget,1-Math.exp(-dt*8));
+let driftFactor=hand?1:Math.min(1,Math.abs(speed)/32)*.18;let yawRate=steer*(.12+Math.abs(speed)*.0038)*(hand?1.55:1);yaw+=yawRate*dt*Math.sign(speed||1);
+slip=THREE.MathUtils.lerp(slip,hand&&Math.abs(speed)>12?steer*.8:steer*.12,1-Math.exp(-dt*(hand?2.2:5.5)));
+car.rotation.y=yaw;car.rotation.z=THREE.MathUtils.lerp(car.rotation.z,-slip*.22,1-Math.exp(-dt*5));
+forward.set(Math.sin(yaw),0,Math.cos(yaw));car.position.addScaledVector(forward,speed*dt*.42);car.position.y=0;
+for(const w of wheels){if(w.front)w.pivot.rotation.y=steer*.48;w.tire.rotation.x-=speed*dt*1.8}
+if(hand&&Math.abs(speed)>20&&Math.abs(steer)>.12){driftTime+=dt;score+=Math.round(Math.abs(speed)*Math.abs(steer)*dt*3);if(Math.random()<.55){let s=smoke.find(q=>q.life<=0);if(s){s.life=1.1;s.o.position.set(car.position.x+Math.sin(yaw+Math.PI)*2+(Math.random()-.5),.55,car.position.z+Math.cos(yaw+Math.PI)*2+(Math.random()-.5));s.o.scale.setScalar(.55+Math.random()*.55)}}}else driftTime=0;
+for(const s of smoke){if(s.life>0){s.life-=dt;s.o.position.y+=dt*1.5;s.o.scale.multiplyScalar(1+dt*.65);s.o.material=smokeMat; s.o.visible=true}else s.o.visible=false}
+document.getElementById('speed').textContent=String(Math.round(Math.abs(speed)*3.6)).padStart(3,'0');document.getElementById('score').textContent=Math.floor(score).toLocaleString('en-US');
+// Recycle road sections endlessly; road stays beneath the player.
+for(const g of segments){let worldZ=g.position.z;if(worldZ>car.position.z+segLength){g.position.z-=segLength*segments.length}}
+if(camMode===1){desiredCam.set(car.position.x,2.05,car.position.z-1.0);lookAt.set(car.position.x+Math.sin(yaw)*12,1.6,car.position.z+Math.cos(yaw)*30)}
+else if(camMode===2){let r=13;desiredCam.set(car.position.x+Math.sin(orbitYaw)*Math.cos(orbitPitch)*r,2.5+Math.sin(orbitPitch)*r,car.position.z+Math.cos(orbitYaw)*Math.cos(orbitPitch)*r);lookAt.copy(car.position)}
+else{desiredCam.set(car.position.x-Math.sin(yaw+orbitYaw)*10,5.2,car.position.z-Math.cos(yaw+orbitYaw)*10);lookAt.set(car.position.x+Math.sin(yaw)*8,1.1,car.position.z+Math.cos(yaw)*12)}
+camera.position.lerp(desiredCam,1-Math.exp(-dt*4.5));camera.lookAt(lookAt);
+renderer.render(scene,camera)}
+animate();loading.style.display='none';say('Газ — разгон · ручник + руль — дрифт');
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))});
+})();
+</script>
+</body></html>

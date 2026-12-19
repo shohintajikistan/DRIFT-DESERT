@@ -1,0 +1,1 @@
+The Android SDK license acceptance step tolerates sdkmanager's broken-pipe exit after all licenses are accepted; package installation remains the authoritative check.

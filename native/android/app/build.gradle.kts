@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 val filamentDist = providers.gradleProperty("filamentDistDir")
     .orElse(providers.environmentVariable("FILAMENT_DIST_DIR")).getOrElse("")

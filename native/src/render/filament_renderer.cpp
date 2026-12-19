@@ -46,7 +46,7 @@ struct FilamentRenderer::Impl {
   mesh.vb->setBufferAt(*engine,0,filament::VertexBuffer::BufferDescriptor(v.data(),v.size()*sizeof(Vertex)));
   mesh.ib=filament::IndexBuffer::Builder().indexCount(6).bufferType(filament::IndexBuffer::IndexType::USHORT).build(*engine);
   mesh.ib->setBuffer(*engine,filament::IndexBuffer::BufferDescriptor(ix.data(),ix.size()*sizeof(std::uint16_t)));
-  filament::RenderableManager::Builder(1).boundingBox({{x0,y-0.05F,z0},{x1,y+0.05F,z1}})
+  filament::RenderableManager::Builder(1).boundingBox({{(x0+x1)*0.5F,y,(z0+z1)*0.5F},{(x1-x0)*0.5F,0.1F,(z1-z0)*0.5F}})
    .material(0,mat).geometry(0,filament::RenderableManager::PrimitiveType::TRIANGLES,mesh.vb,mesh.ib)
    .culling(false).build(*engine,mesh.entity);
   scene->addEntity(mesh.entity); meshes.push_back(mesh);
@@ -94,7 +94,7 @@ void FilamentRenderer::renderFrame() noexcept {
 }
 void FilamentRenderer::shutdown() noexcept {
  if(!impl_||!impl_->engine)return;auto& p=*impl_;
- for(auto& m:p.meshes){p.scene->remove(p.meshes.empty()?utils::Entity{}:m.entity);p.engine->destroy(m.entity);p.engine->destroy(m.vb);p.engine->destroy(m.ib);}
+ for(auto& m:p.meshes){p.scene->remove(m.entity);p.engine->destroy(m.entity);p.engine->destroy(m.vb);p.engine->destroy(m.ib);}
  for(auto* m:p.materials)p.engine->destroy(m);
  if(p.material)p.engine->destroy(p.material);
  if(p.camera)p.engine->destroyCameraComponent(p.cameraEntity);

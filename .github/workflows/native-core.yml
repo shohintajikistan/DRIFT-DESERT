@@ -13,7 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure C++20 core
-        run: cmake -S native -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Configure C++20 core and tests
+        run: cmake -S native -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Build C++20 core
         run: cmake --build build --config Release --parallel 2
+      - name: Run simulation tests
+        run: ctest --test-dir build --output-on-failure

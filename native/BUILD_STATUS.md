@@ -1,0 +1,1 @@
+Native build validation is active. The portable C++20 simulation and test target are checked by GitHub Actions. The Android Filament target remains opt-in until the official Filament distribution for the selected NDK and ABI is supplied.

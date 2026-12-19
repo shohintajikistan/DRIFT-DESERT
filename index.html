@@ -22,8 +22,8 @@
 #steering:before,#steering:after{content:"";position:absolute;background:linear-gradient(90deg,#68757c,#d2d8db,#59666d);border-radius:5px;left:calc(50% - 5px);top:12%;width:10px;height:76%;transform-origin:50% 50%}
 #steering:after{transform:rotate(90deg);height:10px;width:76%;left:12%;top:calc(50% - 5px)}
 #steeringHub{position:absolute;left:50%;top:50%;width:34px;height:34px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#e7edf0,#53616a 65%,#1c252a);border:2px solid #111;z-index:2}
-#mirror{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(38vw,190px);height:76px;border:3px solid #aeb9c0;border-radius:10px;background:#111;overflow:hidden;box-shadow:0 5px 20px #0009}
-#mirrorLabel{position:absolute;z-index:2;top:3px;left:7px;font-size:8px;color:#dce5e9;text-shadow:0 1px 3px #000}
+#mirror{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(38vw,190px);height:76px;border:3px solid #aeb9c0;border-radius:10px;background:transparent;overflow:hidden;box-shadow:0 5px 20px #0009;pointer-events:none}
+#mirrorLabel{position:absolute;z-index:2;top:3px;left:7px;font-size:8px;color:#dce5e9;text-shadow:0 1px 3px #000}#steering:before{transform:rotate(var(--wheel-angle,0deg))}#steering:after{transform:rotate(calc(90deg + var(--wheel-angle,0deg)))}
 #mapBox{position:absolute;top:12px;right:12px;width:118px;height:118px;border:2px solid #dce4e8;border-radius:12px;overflow:hidden;background:#101820d9;box-shadow:0 5px 18px #0008}
 #mapCanvas{width:100%;height:100%;display:block}
 #stats{top:auto;bottom:172px;right:14px;padding:7px 10px}
@@ -147,11 +147,11 @@ const smoke=[];for(let i=0;i<38;i++){let o=mesh(new THREE.SphereGeometry(.48,8,7
 const input={left:false,right:false,gas:false,brake:false,hand:false,boost:false};document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();input[k]=true;b.classList.add('active');try{b.setPointerCapture(e.pointerId)}catch(_){}};const off=()=>{input[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off))});
 let crashState=false;
 const steering=document.getElementById('steering');let steeringPointer=null;
-function setWheelFromPointer(e){const r=steering.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let a=Math.atan2(e.clientY-cy,e.clientX-cx)+Math.PI/2;while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;const limited=THREE.MathUtils.clamp(a,-1.25,1.25);steerTargetWheel=limited/1.25;steering.style.transform='rotate('+(-limited*115)+'deg)';}
+function setWheelFromPointer(e){const r=steering.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let a=Math.atan2(e.clientY-cy,e.clientX-cx)+Math.PI/2;while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;const limited=THREE.MathUtils.clamp(a,-1.25,1.25);steerTargetWheel=limited/1.25;steering.style.setProperty('--wheel-angle',(-limited*115)+'deg');}
 let steerTargetWheel=0;
 steering.addEventListener('pointerdown',e=>{e.preventDefault();steeringPointer=e.pointerId;steering.setPointerCapture(e.pointerId);setWheelFromPointer(e);startCarAudio()});
 steering.addEventListener('pointermove',e=>{if(e.pointerId===steeringPointer)setWheelFromPointer(e)});
-function releaseWheel(){steeringPointer=null;steerTargetWheel=0;steering.style.transform='rotate(0deg)'}
+function releaseWheel(){steeringPointer=null;steerTargetWheel=0;steering.style.setProperty('--wheel-angle','0deg')}
 steering.addEventListener('pointerup',releaseWheel);steering.addEventListener('pointercancel',releaseWheel);
 addEventListener('keydown',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'hand',Shift:'boost'};if(map[e.key])input[map[e.key]]=true});
 addEventListener('keyup',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'hand',Shift:'boost'};if(map[e.key])input[map[e.key]]=false});

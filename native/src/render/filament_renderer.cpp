@@ -7,6 +7,8 @@
 #include <filament/RenderableManager.h>
 #include <filament/Renderer.h>
 #include <filament/Scene.h>
+#include <filament/Skybox.h>
+#include <filament/Options.h>
 #include <filament/SwapChain.h>
 #include <filament/VertexBuffer.h>
 #include <filament/View.h>
@@ -26,7 +28,7 @@ struct Mesh { filament::VertexBuffer* vb=nullptr; filament::IndexBuffer* ib=null
 struct FilamentRenderer::Impl {
  filament::Engine* engine=nullptr; filament::SwapChain* swapChain=nullptr; filament::Renderer* renderer=nullptr;
  filament::Scene* scene=nullptr; filament::View* view=nullptr; filament::Camera* camera=nullptr;
- utils::Entity cameraEntity{}; filament::Material* material=nullptr;
+ utils::Entity cameraEntity{}; filament::Material* material=nullptr; filament::Skybox* skybox=nullptr;
  std::vector<filament::MaterialInstance*> materials; std::vector<Mesh> meshes;
  std::uint32_t width=1,height=1;
  std::vector<std::vector<Vertex>> vertexStorage; std::vector<std::vector<std::uint16_t>> indexStorage;
@@ -35,6 +37,22 @@ struct FilamentRenderer::Impl {
   auto* m=material->createInstance();
   m->setParameter("baseColor",filament::RgbaType::LINEAR,math::float4{r,g,b,1.0F});
   materials.push_back(m); return m;
+ }
+ void addBox(float x0,float y0,float z0,float x1,float y1,float z1,filament::MaterialInstance* mat) {
+  vertexStorage.push_back({{x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1}});
+  indexStorage.push_back({0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5});
+  auto& v=vertexStorage.back(); auto& ix=indexStorage.back();
+  Mesh mesh; mesh.entity=utils::EntityManager::get().create();
+  mesh.vb=filament::VertexBuffer::Builder().vertexCount(8).bufferCount(1)
+   .attribute(filament::VertexAttribute::POSITION,0,filament::VertexBuffer::AttributeType::FLOAT3,0,sizeof(Vertex)).build(*engine);
+  mesh.vb->setBufferAt(*engine,0,filament::VertexBuffer::BufferDescriptor(v.data(),v.size()*sizeof(Vertex)));
+  mesh.ib=filament::IndexBuffer::Builder().indexCount(36).bufferType(filament::IndexBuffer::IndexType::USHORT).build(*engine);
+  mesh.ib->setBuffer(*engine,filament::IndexBuffer::BufferDescriptor(ix.data(),ix.size()*sizeof(std::uint16_t)));
+  filament::RenderableManager::Builder(1)
+   .boundingBox({{(x0+x1)*0.5F,(y0+y1)*0.5F,(z0+z1)*0.5F},{(x1-x0)*0.5F,(y1-y0)*0.5F,(z1-z0)*0.5F}})
+   .material(0,mat).geometry(0,filament::RenderableManager::PrimitiveType::TRIANGLES,mesh.vb,mesh.ib)
+   .culling(false).build(*engine,mesh.entity);
+  scene->addEntity(mesh.entity); meshes.push_back(mesh);
  }
  void addQuad(float x0,float z0,float x1,float z1,float y,filament::MaterialInstance* mat) {
   vertexStorage.push_back({{x0,y,z0},{x1,y,z0},{x1,y,z1},{x0,y,z1}});
@@ -66,6 +84,15 @@ bool FilamentRenderer::initialize(void* nativeWindow,const void* package,std::si
  p.material=filament::Material::Builder().package(package,packageSize).build(*p.engine);
  if(!p.swapChain||!p.renderer||!p.scene||!p.view||!p.camera||!p.material){shutdown();return false;}
  p.view->setScene(p.scene);p.view->setCamera(p.camera);p.view->setPostProcessingEnabled(true);
+ p.view->setAntiAliasing(filament::AntiAliasing::FXAA);
+ p.view->setShadowingEnabled(false);
+ filament::DynamicResolutionOptions dynamicResolution;
+ dynamicResolution.enabled=true;dynamicResolution.homogeneousScaling=true;
+ dynamicResolution.minScale={0.72F,0.72F};dynamicResolution.maxScale={1.0F,1.0F};
+ dynamicResolution.quality=filament::QualityLevel::LOW;
+ p.view->setDynamicResolutionOptions(dynamicResolution);
+ p.skybox=filament::Skybox::Builder().color(math::float4{0.20F,0.43F,0.72F,1.0F}).build(*p.engine);
+ p.scene->setSkybox(p.skybox);
  p.camera->setProjection(48.0,16.0/9.0,0.1,1200.0,filament::Camera::Fov::VERTICAL);
  p.camera->lookAt({0.0,9.0,24.0},{0.0,0.0,-35.0},{0.0,1.0,0.0});
  auto* sand=p.makeMaterial(0.48F,0.36F,0.22F);
@@ -80,7 +107,9 @@ bool FilamentRenderer::initialize(void* nativeWindow,const void* package,std::si
  for(int i=0;i<18;i++){
   const float x=(i%2==0?-1.0F:1.0F)*(18.0F+static_cast<float>(i%4)*10.0F);
   const float z=-35.0F-static_cast<float>(i)*34.0F;
-  p.addQuad(x-5,z-8,x+5,z+8,0.15F,rock);
+  const float half=5.0F+static_cast<float>(i%3)*4.0F;
+  const float height=18.0F+static_cast<float>((i*7)%5)*7.0F;
+  p.addBox(x-half,0.0F,z-8.0F,x+half,height,z+8.0F,rock);
  }
  resize(p.width,p.height);return true;
 }
@@ -98,7 +127,7 @@ void FilamentRenderer::shutdown() noexcept {
  for(auto* m:p.materials)p.engine->destroy(m);
  if(p.material)p.engine->destroy(p.material);
  if(p.camera)p.engine->destroyCameraComponent(p.cameraEntity);
- if(p.view)p.engine->destroy(p.view);if(p.scene)p.engine->destroy(p.scene);
+ if(p.view)p.engine->destroy(p.view);if(p.scene)p.engine->destroy(p.scene);if(p.skybox)p.engine->destroy(p.skybox);
  if(p.renderer)p.engine->destroy(p.renderer);if(p.swapChain)p.engine->destroy(p.swapChain);
  utils::EntityManager::get().destroy(p.cameraEntity);
  filament::Engine::destroy(&p.engine);

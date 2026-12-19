@@ -1,47 +1,42 @@
-#include <cmath>
 #include <algorithm>
+#include <cmath>
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
 #define API EMSCRIPTEN_KEEPALIVE
 #else
 #define API
 #endif
-
 namespace {
-float speed = 0.0f;
-float yaw = 0.0f;
-float slip = 0.0f;
-float lateral = 0.0f;
-float clampf(float v, float lo, float hi) { return std::max(lo, std::min(hi, v)); }
-float lerpf(float a, float b, float t) { return a + (b-a)*clampf(t,0.0f,1.0f); }
+float speed=0.0f,yaw=0.0f,slip=0.0f,lateral=0.0f,yawRate=0.0f;
+constexpr float wheelbase=2.65f,maxSteerAngle=0.48f;
+float clampf(float v,float lo,float hi){return std::max(lo,std::min(hi,v));}
+float lerpf(float a,float b,float t){return a+(b-a)*clampf(t,0.0f,1.0f);}
 }
-
 extern "C" {
-API void shohin_reset() { speed=0.0f; yaw=0.0f; slip=0.0f; lateral=0.0f; }
-
-API float shohin_step(float dt, float throttle, float brake, float steer,
-                      float handbrake, float boost) {
-    dt = clampf(dt, 0.0f, 0.05f);
-    throttle = clampf(throttle,0.0f,1.0f);
-    brake = clampf(brake,0.0f,1.0f);
-    steer = clampf(steer,-1.0f,1.0f);
-    const float accel = throttle * (boost > 0.5f ? 34.0f : 24.0f) - (speed > 0.0f ? 3.8f : 0.0f);
-    speed = clampf(speed + accel*dt, 0.0f, 82.0f);
-    if (brake > 0.0f) speed = std::max(0.0f, speed - 48.0f*brake*dt);
-    if (throttle < 0.01f && brake < 0.01f) speed *= std::pow(0.985f,dt*60.0f);
-
-    const float hand = handbrake > 0.5f ? 1.0f : 0.0f;
-    yaw += steer * (0.10f + std::fabs(speed)*0.0032f) * (hand > 0.5f ? 1.8f : 1.0f) * dt;
-    const float driftTarget = (hand > 0.5f && speed > 10.0f ? steer*0.78f : steer*0.10f)
-                              * std::min(1.0f,speed/24.0f);
-    slip = lerpf(slip,driftTarget,1.0f-std::exp(-dt*(hand > 0.5f ? 3.8f : 6.5f)));
-    const float lateralTarget = (hand > 0.5f && speed > 12.0f ? steer*speed*0.58f : steer*speed*0.10f);
-    lateral = lerpf(lateral,lateralTarget,1.0f-std::exp(-dt*(hand > 0.5f ? 2.8f : 4.8f)));
-    lateral *= std::pow(0.985f,dt*60.0f);
-    return speed;
+API void shohin_reset(){speed=0;yaw=0;slip=0;lateral=0;yawRate=0;}
+API float shohin_step(float dt,float throttle,float brake,float steer,float handbrake,float boost){
+ dt=clampf(dt,0,.05f);throttle=clampf(throttle,0,1);brake=clampf(brake,0,1);steer=clampf(steer,-1,1);
+ const bool hand=handbrake>.5f;
+ const float engineForce=throttle*(boost>.5f?11.0f:8.0f);
+ const float drag=.0125f*speed*speed,rolling=speed>.15f?.22f:0.0f;
+ float acceleration=engineForce-drag-rolling-16.0f*brake;
+ speed=clampf(speed+acceleration*dt,0,72);
+ if(speed<.025f&&throttle<.01f)speed=0;
+ const float steerAngle=steer*maxSteerAngle;
+ const float speedFactor=clampf(speed/7.0f,0,1);
+ const float rearGrip=hand?.38f:1.0f;
+ const float yawTarget=-(speed/wheelbase)*std::tan(steerAngle)*(hand?1.30f:1.0f);
+ yawRate=lerpf(yawRate,yawTarget,1.0f-std::exp(-dt*(hand?5.0f:8.5f)));
+ yaw+=yawRate*dt;
+ const float betaTarget=(hand&&speed>7.0f)?-steer*.40f*speedFactor:-steer*.045f*speedFactor*rearGrip;
+ slip=lerpf(slip,betaTarget,1.0f-std::exp(-dt*(hand?2.7f:4.2f)));
+ const float lateralTarget=speed*std::sin(slip);
+ lateral=lerpf(lateral,lateralTarget,1.0f-std::exp(-dt*(hand?3.0f:5.5f)));
+ if(speed<.5f){slip=lerpf(slip,0,dt*4);lateral=lerpf(lateral,0,dt*5);yawRate=lerpf(yawRate,0,dt*5);}
+ return speed;
 }
-API float shohin_speed() { return speed; }
-API float shohin_yaw() { return yaw; }
-API float shohin_slip() { return slip; }
-API float shohin_lateral() { return lateral; }
+API float shohin_speed(){return speed;}
+API float shohin_yaw(){return yaw;}
+API float shohin_slip(){return slip;}
+API float shohin_lateral(){return lateral;}
 }

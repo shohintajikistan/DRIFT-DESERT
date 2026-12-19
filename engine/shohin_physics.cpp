@@ -18,14 +18,14 @@ API float shohin_step(float dt,float throttle,float brake,float steer,float hand
  dt=clampf(dt,0,.05f);throttle=clampf(throttle,0,1);brake=clampf(brake,0,1);steer=clampf(steer,-1,1);
  const bool hand=handbrake>.5f;
  const float engineForce=throttle*(boost>.5f?11.0f:8.0f);
- const float drag=.0125f*speed*speed,rolling=speed>.15f?.22f:0.0f;
+ const float drag=.0015f*speed*speed,rolling=speed>.15f?.18f:0.0f;
  float acceleration=engineForce-drag-rolling-16.0f*brake;
  speed=clampf(speed+acceleration*dt,0,72);
  if(speed<.025f&&throttle<.01f)speed=0;
- const float steerAngle=steer*maxSteerAngle;
+ const float steerAngle=steer*maxSteerAngle/(1.0f+speed*0.035f);
  const float speedFactor=clampf(speed/7.0f,0,1);
  const float rearGrip=hand?.38f:1.0f;
- const float yawTarget=-(speed/wheelbase)*std::tan(steerAngle)*(hand?1.30f:1.0f);
+ const float yawLimit=9.81f*(hand?1.65f:1.15f)/std::max(speed,4.0f);\n const float yawTarget=clampf(-(speed/wheelbase)*std::tan(steerAngle)*(hand?1.30f:1.0f),-yawLimit,yawLimit);
  yawRate=lerpf(yawRate,yawTarget,1.0f-std::exp(-dt*(hand?5.0f:8.5f)));
  yaw+=yawRate*dt;
  const float betaTarget=(hand&&speed>7.0f)?-steer*.40f*speedFactor:-steer*.045f*speedFactor*rearGrip;

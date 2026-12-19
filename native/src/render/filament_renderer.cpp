@@ -12,6 +12,7 @@
 #include <filament/SwapChain.h>
 #include <filament/VertexBuffer.h>
 #include <filament/View.h>
+#include <filament/Viewport.h>
 #include <math/vec4.h>
 #include <utils/EntityManager.h>
 #include <utils/Entity.h>
@@ -35,7 +36,7 @@ struct FilamentRenderer::Impl {
 
  filament::MaterialInstance* makeMaterial(float r,float g,float b) {
   auto* m=material->createInstance();
-  m->setParameter("baseColor",filament::RgbaType::LINEAR,math::float4{r,g,b,1.0F});
+  m->setParameter("baseColor",filament::RgbaType::LINEAR,filament::math::float4{r,g,b,1.0F});
   materials.push_back(m); return m;
  }
  void addBox(float x0,float y0,float z0,float x1,float y1,float z1,filament::MaterialInstance* mat) {
@@ -115,7 +116,7 @@ bool FilamentRenderer::initialize(void* nativeWindow,const void* package,std::si
 }
 void FilamentRenderer::resize(std::uint32_t w,std::uint32_t h) noexcept {
  if(!impl_->view||w==0||h==0)return;impl_->width=w;impl_->height=h;
- impl_->view->setViewport({0,0,w,h});
+ impl_->view->setViewport(filament::Viewport{0,0,w,h});
  impl_->camera->setProjection(48.0,static_cast<double>(w)/static_cast<double>(h),0.1,1200.0,filament::Camera::Fov::VERTICAL);
 }
 void FilamentRenderer::renderFrame() noexcept {

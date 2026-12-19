@@ -1,1 +1,0 @@
-The Android CI uses the preinstalled Android SDK command-line tools directly to avoid the deprecated sdkmanager tools package.

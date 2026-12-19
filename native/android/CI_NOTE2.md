@@ -1,1 +1,0 @@
-Android command-line tools are installed from the official Google SDK archive in CI.

@@ -1,1 +1,0 @@
-Android Filament APK validation is wired into the native-core GitHub Actions workflow. It fetches the official Filament 1.82.0 native Android and host tool distributions, compiles the material package, and attempts an arm64-v8a debug APK build.

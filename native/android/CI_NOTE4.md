@@ -1,1 +1,0 @@
-The Android app targets stable API 36 for CI availability while retaining the official Filament 1.82.0 runtime.

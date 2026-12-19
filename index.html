@@ -139,9 +139,9 @@ function startCarAudio(){
 function updateCarAudio(throttle,hand,steering){
  if(!audioContext||!engineGain)return;const now=audioContext.currentTime,rpm=70+speed*4.4+throttle*42;
  engineA.frequency.setTargetAtTime(rpm,now,.07);engineB.frequency.setTargetAtTime(rpm*.5,now,.08);engineFilter.frequency.setTargetAtTime(300+speed*19+throttle*900,now,.1);
- engineGain.gain.setTargetAtTime(soundEnabled?.035+throttle*.045:.0001,now,.08);
+ engineGain.gain.setTargetAtTime(soundEnabled ? .035+throttle*.045 : .0001,now,.08);
  const drifting=hand&&speed>14&&Math.abs(steering)>.08;squealOsc.frequency.setTargetAtTime(520+speed*3.5,now,.08);
- squealGain.gain.setTargetAtTime(soundEnabled&&drifting?.018:.0001,now,.06);
+ squealGain.gain.setTargetAtTime(soundEnabled && drifting ? .018 : .0001,now,.06);
 }
 document.getElementById('soundBtn').addEventListener('click',()=>{soundEnabled=!soundEnabled;document.getElementById('soundBtn').textContent='ЗВУК: '+(soundEnabled?'ON':'OFF');startCarAudio();});
 document.querySelectorAll('[data-key]').forEach(b=>b.addEventListener('pointerdown',startCarAudio,{passive:true}));

@@ -106,7 +106,7 @@ void DriftSimulation::step(const InputState& raw, float deltaSeconds) noexcept {
     updateSuspension(dt, speed, steerAngle);
 
     const float wheelAngular = speed / kWheelRadius;
-    const float ratio = kGearRatios[clamp(static_cast<float>(vehicle_.gear - 1), 0.0F, 7.0F)] * kFinalDrive;
+    const float ratio = kGearRatios[static_cast<std::size_t>(clamp(static_cast<float>(vehicle_.gear - 1), 0.0F, 7.0F))] * kFinalDrive;
     const float coupledRpm = std::max(850.0F, wheelAngular * ratio * 60.0F / (2.0F * kPi));
     vehicle_.engineRpm += (std::max(850.0F, coupledRpm + throttle * 900.0F) - vehicle_.engineRpm) * clamp(dt * 4.5F, 0.0F, 1.0F);
     vehicle_.engineTorqueNm = engineTorque(vehicle_.engineRpm) * throttle;

@@ -120,6 +120,10 @@ for(const x of [-1.18,1.18]){
  // Wide fender flares and raised wheel arches.
  for(const z of [-1.78,1.78]){const flare=mesh(new THREE.TorusGeometry(.69,.12,10,32,Math.PI),blackTrim,x, .62,z,car);flare.rotation.x=Math.PI/2;flare.rotation.z=Math.PI;}
 }
+const tailMat=new THREE.MeshStandardMaterial({color:0xff2424,emissive:0xc90000,emissiveIntensity:1.8});
+// Rear cab window.
+mesh(new THREE.BoxGeometry(1.68,.46,.055),windowMat,0,1.92,1.13,car);
+mesh(new THREE.BoxGeometry(1.7,.06,.08),blackTrim,0,2.17,1.15,car);
 const wheels=[];
 for(const x of [-1.27,1.27])for(const z of [-1.78,1.78]){
  const pivot=new THREE.Group();pivot.position.set(x,.67,z);car.add(pivot);
